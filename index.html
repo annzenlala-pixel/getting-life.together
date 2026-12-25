@@ -91,6 +91,10 @@
           <span>日</span>
           <span class="text-[11px] opacity-70">Execution</span>
         </button>
+        <button data-tab="archive" class="nav-btn px-4 py-1.5 rounded-xl text-sm font-medium transition-all flex items-center gap-1.5">
+          <span>年份</span>
+          <span class="text-[11px] opacity-70">Archive</span>
+        </button>
       </nav>
 
       <!-- 右上角資料管理工具列 -->
@@ -101,7 +105,6 @@
         <button id="btnImport" title="匯入 JSON 備份" class="px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-medium bg-white border border-[#E8E5DE] text-[#57524B] hover:bg-[#F2EFEA] transition">
           匯入 JSON
         </button>
-        <input id="fileImport" type="file" accept="application/json" class="hidden" />
         <button id="btnClearAll" title="清空所有資料並歸零" class="px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-medium bg-white border border-[#D9827C] text-[#B84A42] hover:bg-[#FDF2F1] transition">
           清空歸零
         </button>
@@ -396,23 +399,77 @@
       </div>
     </section>
 
+  <!-- ==================== 分頁 4：年份（歷年按鈕與跨年封存） ==================== -->
+    <section id="tab-archive" class="tab-panel hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-[220px_minmax(0,1fr)] gap-6">
+        <aside class="min-w-0">
+          <p class="hidden lg:block text-[11px] font-semibold tracking-wider text-[#9C968D] uppercase mb-2 px-1">年份</p>
+          <div id="archiveList" class="flex lg:flex-col gap-2 overflow-x-auto lg:overflow-visible pb-1 -mx-1 px-1"></div>
+        </aside>
+        <div id="archiveMain" class="min-w-0 space-y-6"></div>
+      </div>
+    </section>
   </main>
 
   <!-- 手機版底部固定分頁列 -->
   <nav class="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-md border-t border-[#E8E5DE] px-4 py-2 flex items-center justify-around shadow-[0_-4px_20px_rgba(0,0,0,0.04)]" aria-label="行動裝置層級導覽">
-    <button data-tab="year" class="nav-btn-mobile flex flex-col items-center gap-0.5 px-5 py-1.5 rounded-2xl text-xs font-medium transition">
+    <button data-tab="year" class="nav-btn-mobile flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-2xl text-xs font-medium transition">
       <span class="text-base leading-none">◎</span>
       <span>年 Layer 1</span>
     </button>
-    <button data-tab="quarter" class="nav-btn-mobile flex flex-col items-center gap-0.5 px-5 py-1.5 rounded-2xl text-xs font-medium transition">
+    <button data-tab="quarter" class="nav-btn-mobile flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-2xl text-xs font-medium transition">
       <span class="text-base leading-none">◫</span>
       <span>季 Layer 2</span>
     </button>
-    <button data-tab="day" class="nav-btn-mobile flex flex-col items-center gap-0.5 px-5 py-1.5 rounded-2xl text-xs font-medium transition">
+    <button data-tab="day" class="nav-btn-mobile flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-2xl text-xs font-medium transition">
       <span class="text-base leading-none">✎</span>
       <span>日 Execution</span>
     </button>
+    <button data-tab="archive" class="nav-btn-mobile flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-2xl text-xs font-medium transition">
+      <span class="text-base leading-none">▤</span>
+      <span>年份</span>
+    </button>
   </nav>
+
+  <!-- 匯出 JSON 彈窗 -->
+  <div id="exportModalBackdrop" class="fixed inset-0 z-50 bg-[#2D2A26]/35 backdrop-blur-[2px] hidden items-center justify-center p-4">
+    <div class="bg-white w-full max-w-2xl rounded-3xl border border-[#E8E5DE] shadow-xl p-6 space-y-4">
+      <div class="space-y-1">
+        <h3 class="text-base font-semibold text-[#2D2A26]">匯出 JSON 備份</h3>
+        <p class="text-xs text-[#767169] leading-relaxed">以下為目前完整資料。可複製後自行保存，或下載為備份檔。</p>
+      </div>
+      <textarea id="exportText" readonly rows="14" spellcheck="false" class="w-full rounded-2xl border border-[#E8E5DE] bg-[#FCFBF9] p-3 text-xs font-mono text-[#2D2A26] focus:outline-none focus:ring-2 focus:ring-[#6E8B74]/30 resize-y"></textarea>
+      <p id="exportHint" class="text-[11px] text-[#9C968D] min-h-[1rem]"></p>
+      <div class="flex flex-wrap items-center justify-end gap-2 pt-1">
+        <button id="btnExportCancel" type="button" class="px-4 py-2 rounded-xl text-xs font-medium bg-[#F8F7F4] border border-[#E8E5DE] text-[#57524B] hover:bg-[#EFECE6] transition">關閉</button>
+        <button id="btnExportCopy" type="button" class="px-4 py-2 rounded-xl text-xs font-medium bg-white border border-[#DCD7CD] text-[#2D2A26] hover:bg-[#F2EFEA] transition shadow-sm">複製 JSON</button>
+        <button id="btnExportDownload" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold bg-[#6E8B74] text-white hover:bg-[#5E7963] transition shadow-sm">下載檔案</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 匯入 JSON 彈窗 -->
+  <div id="importModalBackdrop" class="fixed inset-0 z-50 bg-[#2D2A26]/35 backdrop-blur-[2px] hidden items-center justify-center p-4">
+    <div class="bg-white w-full max-w-2xl rounded-3xl border border-[#E8E5DE] shadow-xl p-6 space-y-4">
+      <div class="space-y-1">
+        <h3 class="text-base font-semibold text-[#2D2A26]">匯入 JSON 備份</h3>
+        <p class="text-xs text-[#767169] leading-relaxed">貼上 JSON 文字，或上傳備份檔後確認內容。套用後會取代目前資料；格式錯誤時不會變更現有資料。</p>
+      </div>
+      <div class="space-y-2">
+        <label class="text-xs font-medium text-[#57524B] block">上傳備份檔（.json）</label>
+        <input id="importFile" type="file" accept="application/json" class="block w-full text-xs text-[#57524B] file:mr-3 file:px-3 file:py-1.5 file:rounded-xl file:border file:border-[#DCD7CD] file:bg-white file:text-[#2D2A26] file:text-xs file:font-medium hover:file:bg-[#F2EFEA] file:transition" />
+      </div>
+      <div class="space-y-2">
+        <label for="importText" class="text-xs font-medium text-[#57524B] block">或直接貼上 JSON 內容</label>
+        <textarea id="importText" rows="12" spellcheck="false" placeholder="在此貼上 JSON 內容…" class="w-full rounded-2xl border border-[#E8E5DE] bg-[#FCFBF9] p-3 text-xs font-mono text-[#2D2A26] focus:outline-none focus:ring-2 focus:ring-[#6E8B74]/30 resize-y"></textarea>
+      </div>
+      <div id="importError" class="hidden text-xs text-[#B84A42] leading-relaxed rounded-2xl bg-[#FDF2F1] border border-[#F2D0CD] p-3"></div>
+      <div class="flex flex-wrap items-center justify-end gap-2 pt-1">
+        <button id="btnImportCancel" type="button" class="px-4 py-2 rounded-xl text-xs font-medium bg-[#F8F7F4] border border-[#E8E5DE] text-[#57524B] hover:bg-[#EFECE6] transition">取消</button>
+        <button id="btnImportApply" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold bg-[#6E8B74] text-white hover:bg-[#5E7963] transition shadow-sm">套用匯入</button>
+      </div>
+    </div>
+  </div>
 
   <!-- 輕量提示 Toast -->
   <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-2xl bg-[#2D2A26] text-white text-xs sm:text-sm font-medium shadow-lg pointer-events-none opacity-0 transition-all duration-200"></div>
@@ -439,7 +496,7 @@
         <div class="space-y-1">
           <h3 class="text-base font-semibold text-[#2D2A26]">確定要清空所有資料並歸零嗎？</h3>
           <p class="text-xs sm:text-sm text-[#6E6860] leading-relaxed">
-            此動作將徹底清除年、季、日的所有資料並歸零（無法復原），所有欄位、目標、里程碑、隨手筆記與 One Thing 都會回復成空白狀態。
+            此動作將徹底清除年、季、日的所有資料並歸零（無法復原），所有欄位、目標、里程碑、隨手筆記與 One Thing 都會回復成空白狀態。歷年封存（年份分頁）不會受影響。
           </p>
         </div>
       </div>
@@ -464,6 +521,8 @@
 
   <script>
     const STORAGE_KEY = 'three_layer_productivity_v2';
+    const ARCHIVE_KEY = 'three_layer_productivity_archives_v1';
+    const LEGACY_BACKUP_KEY = 'three_layer_productivity_v2_pre_archive_backup';
 
     // 乾淨的空白模板狀態（初次開啟與清空歸零完全一致，絕不塞入範例資料）
     function getEmptyState() {
@@ -516,7 +575,9 @@
       };
     }
 
+    backupLegacyBeforeMigration();
     let state = loadState();
+    let archives = loadArchives();
 
     function loadState() {
       try {
@@ -526,7 +587,7 @@
         if (!parsed || !parsed.year || !parsed.quarter || !parsed.day) {
           return getEmptyState();
         }
-        return parsed;
+        return normalizeState(parsed);
       } catch (e) {
         return getEmptyState();
       }
@@ -542,7 +603,7 @@
 
     // 匯出 JSON 共用函式
     function exportJsonBackup() {
-      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const blob = new Blob([buildExportText()], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -618,7 +679,7 @@
       state = getEmptyState();
       closeClearModal();
       switchTab('year');
-      showToast('已徹底清空所有資料並歸零');
+      showToast('已清空目前年度資料並歸零（歷年封存已保留）');
     });
 
     // 顏色映射
@@ -652,13 +713,14 @@
       document.querySelectorAll('.nav-btn-mobile').forEach((btn) => {
         const active = btn.dataset.tab === tabName;
         btn.className = active
-          ? 'nav-btn-mobile flex flex-col items-center gap-0.5 px-5 py-1.5 rounded-2xl text-xs font-semibold transition bg-[#EEF3EF] text-[#526E58]'
-          : 'nav-btn-mobile flex flex-col items-center gap-0.5 px-5 py-1.5 rounded-2xl text-xs font-medium transition text-[#767169]';
+          ? 'nav-btn-mobile flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-2xl text-xs font-semibold transition bg-[#EEF3EF] text-[#526E58]'
+          : 'nav-btn-mobile flex flex-col items-center gap-0.5 px-3 py-1.5 rounded-2xl text-xs font-medium transition text-[#767169]';
       });
 
       if (tabName === 'year') renderYear();
       if (tabName === 'quarter') renderQuarter();
       if (tabName === 'day') renderDay();
+      if (tabName === 'archive') renderArchive();
     }
 
     document.querySelectorAll('.nav-btn, .nav-btn-mobile').forEach((btn) => {
@@ -1403,30 +1465,137 @@
     });
 
     // ==================== 匯出 / 匯入 ====================
-    document.getElementById('btnExport').addEventListener('click', exportJsonBackup);
+    // 匯出內容（完整 state＋歷年封存）
+    function buildExportObject() {
+      return { ...state, archives };
+    }
+    function buildExportText() {
+      return JSON.stringify(buildExportObject(), null, 2);
+    }
 
-    document.getElementById('btnImport').addEventListener('click', () => {
-      document.getElementById('fileImport').click();
+    function setModalOpen(el, open) {
+      el.classList.toggle('hidden', !open);
+      el.classList.toggle('flex', open);
+    }
+
+    // ---- 匯出彈窗 ----
+    const exportModalEl = document.getElementById('exportModalBackdrop');
+    function openExportModal() {
+      document.getElementById('exportText').value = buildExportText();
+      document.getElementById('exportHint').textContent = '';
+      setModalOpen(exportModalEl, true);
+    }
+    function closeExportModal() {
+      setModalOpen(exportModalEl, false);
+    }
+    async function copyExportText() {
+      const ta = document.getElementById('exportText');
+      const text = ta.value;
+      try {
+        if (!navigator.clipboard || !window.isSecureContext) throw new Error('clipboard unavailable');
+        await navigator.clipboard.writeText(text);
+        document.getElementById('exportHint').textContent = '';
+        showToast('已複製 JSON 到剪貼簿');
+      } catch (err) {
+        // fallback：選取全部文字，請使用者手動複製
+        ta.focus();
+        ta.select();
+        ta.setSelectionRange(0, text.length);
+        let ok = false;
+        try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+        if (ok) {
+          showToast('已複製 JSON 到剪貼簿');
+        } else {
+          document.getElementById('exportHint').textContent = '無法自動複製，已為您選取全部文字，請按 Ctrl+C（Mac 為 ⌘+C）手動複製。';
+          showToast('請手動複製 JSON');
+        }
+      }
+    }
+    document.getElementById('btnExport').addEventListener('click', openExportModal);
+    document.getElementById('btnExportCancel').addEventListener('click', closeExportModal);
+    exportModalEl.addEventListener('click', (e) => {
+      if (e.target.id === 'exportModalBackdrop') closeExportModal();
     });
+    document.getElementById('btnExportCopy').addEventListener('click', copyExportText);
+    document.getElementById('btnExportDownload').addEventListener('click', exportJsonBackup);
 
-    document.getElementById('fileImport').addEventListener('change', (e) => {
+    // ---- 匯入彈窗 ----
+    const importModalEl = document.getElementById('importModalBackdrop');
+    const importTextEl = document.getElementById('importText');
+    const importErrorEl = document.getElementById('importError');
+    function showImportError(msg) {
+      importErrorEl.textContent = msg;
+      importErrorEl.classList.remove('hidden');
+    }
+    function hideImportError() {
+      importErrorEl.textContent = '';
+      importErrorEl.classList.add('hidden');
+    }
+    function openImportModal() {
+      importTextEl.value = '';
+      document.getElementById('importFile').value = '';
+      hideImportError();
+      setModalOpen(importModalEl, true);
+    }
+    function closeImportModal() {
+      setModalOpen(importModalEl, false);
+    }
+    function applyImport() {
+      const raw = importTextEl.value.trim();
+      if (!raw) {
+        showImportError('請先貼上 JSON 內容，或上傳備份檔。');
+        return;
+      }
+      let imported;
+      try {
+        imported = JSON.parse(raw);
+      } catch (err) {
+        showImportError('無法解析 JSON：' + err.message + '。請確認內容是完整的 JSON 文字。資料未變更。');
+        return;
+      }
+      const missing = ['year', 'quarter', 'day'].filter((k) => !isPlainObject(imported) || !isPlainObject(imported[k]));
+      if (missing.length > 0) {
+        showImportError('檔案格式不正確，缺少必要欄位：' + missing.join('、') + '。資料未變更。');
+        return;
+      }
+      // 所有驗證與轉換都成功後才寫入，避免中途失敗覆蓋現有資料
+      let nextState;
+      let nextArchives = null;
+      try {
+        nextState = normalizeState(imported);
+        if (Array.isArray(imported.archives)) nextArchives = sanitizeArchives(imported.archives);
+      } catch (err) {
+        showImportError('匯入資料處理失敗：' + err.message + '。資料未變更。');
+        return;
+      }
+      state = nextState;
+      saveState();
+      if (nextArchives) {
+        archives = nextArchives;
+        saveArchives();
+      }
+      archiveView = 'current';
+      hideImportError();
+      closeImportModal();
+      switchTab(state.activeTab || 'year');
+      showToast('已成功匯入備份資料');
+    }
+    document.getElementById('btnImport').addEventListener('click', openImportModal);
+    document.getElementById('btnImportCancel').addEventListener('click', closeImportModal);
+    importModalEl.addEventListener('click', (e) => {
+      if (e.target.id === 'importModalBackdrop') closeImportModal();
+    });
+    document.getElementById('btnImportApply').addEventListener('click', applyImport);
+    document.getElementById('importFile').addEventListener('change', (e) => {
       const file = e.target.files[0];
       if (!file) return;
       const reader = new FileReader();
       reader.onload = () => {
-        try {
-          const imported = JSON.parse(reader.result);
-          if (!imported.year || !imported.quarter || !imported.day) {
-            return showToast('檔案格式不正確');
-          }
-          state = imported;
-          saveState();
-          switchTab(state.activeTab || 'year');
-          showToast('已成功匯入備份資料');
-        } catch (err) {
-          showToast('無法解析 JSON 檔案');
-        }
+        importTextEl.value = String(reader.result || '');
+        hideImportError();
+        showToast('已讀取檔案，請確認內容後按「套用匯入」');
       };
+      reader.onerror = () => showImportError('無法讀取檔案，請重新選擇。');
       reader.readAsText(file);
       e.target.value = '';
     });
@@ -1440,6 +1609,393 @@
     function escapeAttr(str) {
       return escapeHtml(str);
     }
+
+    // ==================== 分頁 4：年份（歷年按鈕與跨年封存） ====================
+    // 目前編輯中資料 = state（STORAGE_KEY）；歷年封存 = archives（ARCHIVE_KEY），兩者分開儲存
+    let archiveView = 'current'; // 僅記憶體中的檢視狀態，不寫入儲存
+
+    function isPlainObject(v) { return v !== null && typeof v === 'object' && !Array.isArray(v); }
+    function hasText(s) { return String(s || '').trim().length > 0; }
+    function clone(obj) { return JSON.parse(JSON.stringify(obj)); }
+    function formatDate(iso) {
+      const d = new Date(iso);
+      if (isNaN(d)) return '';
+      return d.toLocaleString('zh-TW', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+    }
+
+    // 舊版資料遷移：補齊缺少的欄位；既有內容與未知欄位一律保留
+    function withDefaults(src, def) {
+      const out = { ...src };
+      Object.keys(def).forEach((k) => {
+        const d = def[k];
+        const s = src[k];
+        if (isPlainObject(d)) {
+          out[k] = withDefaults(isPlainObject(s) ? s : {}, d);
+        } else if (Array.isArray(d)) {
+          out[k] = Array.isArray(s) ? s : clone(d);
+        } else {
+          out[k] = (s === undefined || s === null || typeof s !== typeof d) ? d : s;
+        }
+      });
+      return out;
+    }
+
+    function normalizeState(parsed) {
+      const out = withDefaults(isPlainObject(parsed) ? parsed : {}, getEmptyState());
+      delete out.archives;
+      if (!['year', 'quarter', 'day', 'archive'].includes(out.activeTab)) out.activeTab = 'year';
+      return out;
+    }
+
+    // 升級前保留一份原始資料（只做一次，避免遷移時遺失）
+    function backupLegacyBeforeMigration() {
+      try {
+        if (localStorage.getItem(ARCHIVE_KEY) === null &&
+            localStorage.getItem(STORAGE_KEY) !== null &&
+            localStorage.getItem(LEGACY_BACKUP_KEY) === null) {
+          localStorage.setItem(LEGACY_BACKUP_KEY, localStorage.getItem(STORAGE_KEY));
+        }
+      } catch (e) {}
+    }
+
+    function sanitizeArchives(list) {
+      if (!Array.isArray(list)) return [];
+      return list
+        .filter((a) => a && isPlainObject(a.data) && a.data.year && a.data.quarter && a.data.day)
+        .map((a) => {
+          const d = normalizeState({ year: a.data.year, quarter: a.data.quarter, day: a.data.day });
+          return {
+            id: a.id || 'ar_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+            year: Number(a.year) || d.year.displayYear || 2026,
+            archivedAt: a.archivedAt || new Date().toISOString(),
+            data: { year: d.year, quarter: d.quarter, day: d.day }
+          };
+        });
+    }
+    function loadArchives() {
+      try {
+        const raw = localStorage.getItem(ARCHIVE_KEY);
+        return raw ? sanitizeArchives(JSON.parse(raw)) : [];
+      } catch (e) {
+        return [];
+      }
+    }
+    function saveArchives() {
+      try {
+        localStorage.setItem(ARCHIVE_KEY, JSON.stringify(archives));
+      } catch (e) {}
+    }
+
+    // 判定：年度是否寫過內容（決定左側年份按鈕是否出現）
+    function hasYearData(y) {
+      return !!y && (hasText(y.mantra) || hasText(y.review) ||
+        y.pillars.some((p) => p.goals.length > 0) ||
+        y.months.some((m) => hasText(m.note)));
+    }
+    // 判定：年／季／日任一處是否有內容（決定能否封存、還原時是否需要保護現有資料）
+    function hasAnyData(d) {
+      const quarterHas = Object.values(d.quarter.byQuarter).some((qd) =>
+        qd.projects.length > 0 || qd.rotation.some((r) => hasText(r.name)) ||
+        hasText(qd.reflection.worked) || hasText(qd.reflection.didntWork) || hasText(qd.reflection.keep));
+      const dayHas = hasText(d.day.oneThing.text) || hasText(d.day.mediumTask.text) ||
+        d.day.habits.length > 0 || d.day.journal.length > 0;
+      return hasYearData(d.year) || quarterHas || dayHas;
+    }
+
+    function snapCard(title, body) {
+      return `<section class="bg-white rounded-3xl border border-[#E8E5DE] p-5 sm:p-6 shadow-sm space-y-4">
+        <h3 class="text-sm font-semibold text-[#2D2A26]">${title}</h3>
+        ${body}
+      </section>`;
+    }
+
+    // 唯讀摘要（編輯中與已封存共用）
+    function renderSnapshot(d) {
+      const y = d.year;
+      const q = d.quarter;
+      const day = d.day;
+
+      let totalUnits = 0;
+      let doneUnits = 0;
+      y.pillars.forEach((p) => p.goals.forEach((g) => { totalUnits += g.total; doneUnits += g.completed; }));
+      const overall = totalUnits > 0 ? Math.round((doneUnits / totalUnits) * 100) : 0;
+
+      const pillarsHtml = y.pillars.map((p) => {
+        const c = getColorTokens(p.color);
+        const goals = p.goals.length === 0
+          ? '<li class="text-xs text-[#9C968D]">尚未新增年度目標</li>'
+          : p.goals.map((g) => {
+              const pct = g.total > 0 ? Math.round((g.completed / g.total) * 100) : 0;
+              return `<li class="flex items-center justify-between gap-3 text-xs">
+                <span class="text-[#2D2A26] truncate">${escapeHtml(g.title)}</span>
+                <span class="font-semibold text-[#57524B] shrink-0">${g.completed}/${g.total} · ${pct}%</span>
+              </li>`;
+            }).join('');
+        return `<div class="rounded-2xl bg-[#FCFBF9] border border-[#EFECE6] p-4 space-y-2">
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full shrink-0 ${c.bar}"></span>
+            <h4 class="text-sm font-semibold text-[#2D2A26]">${escapeHtml(p.name)}</h4>
+          </div>
+          <ul class="space-y-1.5">${goals}</ul>
+        </div>`;
+      }).join('');
+
+      const monthsHtml = y.months.filter((m) => hasText(m.note))
+        .map((m) => `<li class="text-xs leading-relaxed"><span class="font-semibold text-[#526E58]">${m.m} 月</span> <span class="text-[#57524B]">${escapeHtml(m.note)}</span></li>`)
+        .join('') || '<li class="text-xs text-[#9C968D]">尚無月份標記</li>';
+
+      const quartersHtml = ['Q1', 'Q2', 'Q3', 'Q4'].map((k) => {
+        const qd = q.byQuarter[k];
+        const rot = qd.rotation.filter((r) => hasText(r.name))
+          .map((r) => `<span class="text-[11px] px-2 py-0.5 rounded-full bg-[#F2EFEA] text-[#57524B]">${escapeHtml(r.name)} ${r.pct}%</span>`)
+          .join('');
+        const projs = qd.projects.length === 0
+          ? '<li class="text-xs text-[#9C968D]">尚未建立專案</li>'
+          : qd.projects.map((pr) => {
+              const done = pr.milestones.filter((m) => m.done).length;
+              return `<li class="text-xs"><span class="font-medium text-[#2D2A26]">${escapeHtml(pr.title)}</span> <span class="text-[#767169]">· ${done}/${pr.milestones.length} 里程碑</span></li>`;
+            }).join('');
+        const refs = [
+          ['什麼有效？', qd.reflection.worked],
+          ['什麼沒效？', qd.reflection.didntWork],
+          ['還值得留嗎？', qd.reflection.keep]
+        ].filter((pair) => hasText(pair[1]))
+          .map((pair) => `<p class="text-xs leading-relaxed"><span class="font-semibold text-[#526E58]">${pair[0]}</span> <span class="text-[#57524B] whitespace-pre-line">${escapeHtml(pair[1])}</span></p>`)
+          .join('');
+        return `<div class="rounded-2xl bg-[#FCFBF9] border border-[#EFECE6] p-4 space-y-2.5">
+          <h4 class="text-sm font-semibold text-[#2D2A26]">${k}</h4>
+          ${rot ? `<div class="flex flex-wrap gap-1.5">${rot}</div>` : ''}
+          <ul class="space-y-1">${projs}</ul>
+          ${refs}
+        </div>`;
+      }).join('');
+
+      const oneThing = hasText(day.oneThing.text)
+        ? `<p class="text-sm text-[#2D2A26]"><span class="text-[11px] mr-1 ${day.oneThing.done ? 'text-[#526E58]' : 'text-[#9C968D]'}">${day.oneThing.done ? '已完成' : '未完成'}</span>${escapeHtml(day.oneThing.text)}</p>`
+        : '<p class="text-xs text-[#9C968D]">尚未設定 One Thing</p>';
+      const medium = hasText(day.mediumTask.text)
+        ? `<p class="text-xs text-[#57524B]">中型任務：${escapeHtml(day.mediumTask.text)}</p>`
+        : '';
+      const habits = day.habits.length === 0
+        ? '<li class="text-xs text-[#9C968D]">尚無日常保底習慣</li>'
+        : day.habits.map((h) => `<li class="text-xs flex items-center gap-2"><span class="${h.done ? 'text-[#526E58]' : 'text-[#C9C3B8]'}">${h.done ? '✓' : '○'}</span><span class="text-[#2D2A26]">${escapeHtml(h.text)}</span></li>`).join('');
+      const shown = day.journal.slice(0, 20);
+      const more = day.journal.length > 20 ? `<li class="text-[11px] text-[#9C968D]">…另有 ${day.journal.length - 20} 則</li>` : '';
+      const journal = shown.length === 0
+        ? '<li class="text-xs text-[#9C968D]">尚無隨手筆記</li>'
+        : shown.map((j) => `<li class="text-xs leading-relaxed"><span class="text-[#9C968D]">${escapeHtml(j.time)}${j.tag ? ' · ' + escapeHtml(j.tag) : ''}</span> <span class="text-[#57524B] whitespace-pre-line">${escapeHtml(j.text)}</span></li>`).join('') + more;
+
+      return [
+        snapCard('年度回顧', `
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="space-y-1"><p class="text-[11px] text-[#9C968D]">年度封面句</p><p class="text-sm text-[#2D2A26] whitespace-pre-line">${hasText(y.mantra) ? escapeHtml(y.mantra) : '—'}</p></div>
+            <div class="space-y-1"><p class="text-[11px] text-[#9C968D]">年度 Review</p><p class="text-sm text-[#2D2A26] whitespace-pre-line">${hasText(y.review) ? escapeHtml(y.review) : '—'}</p></div>
+          </div>
+          <div class="flex items-center gap-3"><span class="text-xs text-[#767169]">年度整體完成度</span><span class="text-sm font-semibold text-[#526E58]">${overall}%</span></div>`),
+        snapCard('生活區塊與目標', `<div class="grid grid-cols-1 md:grid-cols-2 gap-3">${pillarsHtml}</div>`),
+        snapCard('月份重點標記', `<ul class="space-y-2">${monthsHtml}</ul>`),
+        snapCard('季 · Layer 2', `<div class="grid grid-cols-1 md:grid-cols-2 gap-3">${quartersHtml}</div>`),
+        snapCard('日 · Execution', `
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div class="space-y-2"><p class="text-[11px] text-[#9C968D]">One Thing</p>${oneThing}${medium}</div>
+            <div class="space-y-2"><p class="text-[11px] text-[#9C968D]">日常保底習慣</p><ul class="space-y-1.5">${habits}</ul></div>
+            <div class="space-y-2"><p class="text-[11px] text-[#9C968D]">隨手筆記</p><ul class="space-y-2">${journal}</ul></div>
+          </div>`)
+      ].join('');
+    }
+
+    // 渲染年份分頁：左側年份按鈕（只列出有寫過或已封存的年份）＋右側主區
+    function renderArchive() {
+      if (archiveView !== 'current' && !archives.some((a) => a.id === archiveView)) archiveView = 'current';
+
+      const current = { year: state.year, quarter: state.quarter, day: state.day };
+
+      const items = [];
+      if (hasYearData(state.year)) {
+        items.push({ id: 'current', year: state.year.displayYear || 2026, label: '編輯中', current: true });
+      }
+      archives.slice()
+        .sort((a, b) => b.year - a.year || (a.archivedAt < b.archivedAt ? 1 : -1))
+        .forEach((a) => items.push({ id: a.id, year: a.year, label: '已封存', current: false }));
+
+      document.getElementById('archiveList').innerHTML = items.length === 0
+        ? '<p class="text-xs text-[#9C968D] px-1 py-2 whitespace-nowrap">尚無已寫過的年份，在「年」分頁寫下內容後會出現在這裡。</p>'
+        : items.map((it) => {
+            const active = it.id === archiveView;
+            return `<button type="button" data-archive-id="${it.id}" aria-current="${active ? 'true' : 'false'}" class="shrink-0 lg:w-full text-left px-4 py-2.5 rounded-2xl border transition flex items-center gap-2 whitespace-nowrap ${active ? 'bg-white border-[#C9D8CC] shadow-sm text-[#2D2A26]' : 'bg-[#FCFBF9] border-[#EFECE6] text-[#57524B] hover:bg-white'}">
+              <span class="w-2 h-2 rounded-full shrink-0 ${active ? 'bg-[#6E8B74]' : 'bg-[#D9D4CA]'}"></span>
+              <span class="text-sm font-semibold">${it.year} 年</span>
+              <span class="text-[11px] ${it.current ? 'text-[#526E58]' : 'text-[#9C968D]'}">${it.label}</span>
+            </button>`;
+          }).join('');
+
+      const main = document.getElementById('archiveMain');
+
+      if (archiveView === 'current') {
+        const y = state.year.displayYear || 2026;
+        const canArchive = hasAnyData(current);
+        main.innerHTML = `
+          <div class="flex flex-wrap items-end justify-between gap-3">
+            <div class="space-y-1">
+              <p class="text-xs text-[#767169]">編輯中</p>
+              <h2 class="text-2xl font-semibold text-[#2D2A26]">${y} 年</h2>
+            </div>
+            <span class="text-[11px] px-3 py-1 rounded-full bg-[#EEF3EF] text-[#526E58] font-medium">於「年／季／日」分頁編輯</span>
+          </div>
+          ${canArchive
+            ? renderSnapshot(current)
+            : `<div class="bg-white rounded-3xl border border-dashed border-[#DCD7CD] p-8 text-center text-sm text-[#767169]">${y} 年目前尚無內容，請先在「年」「季」「日」分頁寫下內容。</div>`}
+          <div class="rounded-3xl bg-white border border-[#E8E5DE] p-5 sm:p-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="space-y-1">
+              <h3 class="text-sm font-semibold text-[#2D2A26]">我準備好迎接新的一年</h3>
+              <p class="text-xs text-[#767169] leading-relaxed">把 ${y} 年的年、季、日資料封存為唯讀快照，編輯區會清空並推進到 ${y + 1} 年。</p>
+            </div>
+            <button type="button" data-action="archive-year" ${canArchive ? '' : 'disabled'} class="shrink-0 px-5 py-2.5 rounded-xl text-xs font-semibold transition shadow-sm ${canArchive ? 'bg-[#6E8B74] text-white hover:bg-[#5E7963]' : 'bg-[#EFECE6] text-[#A09A91] cursor-not-allowed'}">我準備好迎接新的一年</button>
+          </div>`;
+      } else {
+        const a = archives.find((x) => x.id === archiveView);
+        main.innerHTML = `
+          <div class="flex flex-wrap items-end justify-between gap-3">
+            <div class="space-y-1">
+              <span class="inline-block text-[11px] px-3 py-1 rounded-full bg-[#F2EFEA] text-[#57524B] font-medium">唯讀回顧</span>
+              <h2 class="text-2xl font-semibold text-[#2D2A26]">${a.year} 年</h2>
+              <p class="text-xs text-[#9C968D]">封存於 ${escapeHtml(formatDate(a.archivedAt))}</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" data-action="restore-archive" data-id="${a.id}" class="px-4 py-2 rounded-xl text-xs font-medium bg-white border border-[#DCD7CD] text-[#2D2A26] hover:bg-[#F2EFEA] transition shadow-sm">還原為編輯中</button>
+              <button type="button" data-action="delete-archive" data-id="${a.id}" class="px-4 py-2 rounded-xl text-xs font-medium bg-white border border-[#D9827C] text-[#B84A42] hover:bg-[#FDF2F1] transition">刪除該封存</button>
+            </div>
+          </div>
+          ${renderSnapshot(a.data)}`;
+      }
+    }
+
+    // 封存流程
+    function openArchiveModal() {
+      const y = state.year.displayYear || 2026;
+      openModal({
+        title: `封存 ${y} 年並迎接 ${y + 1} 年`,
+        html: `
+          <p class="text-xs text-[#57524B] leading-relaxed">確認後，${y} 年的年、季、日完整資料會存入歷年封存（附封存時間）。編輯區會清空為空白模板，年份推進為 ${y + 1} 年。</p>
+          <div class="rounded-2xl bg-[#FCFBF9] border border-[#E8E5DE] p-3.5 flex items-center justify-between gap-3">
+            <div class="text-xs text-[#57524B]">建議先留存一份備份檔：</div>
+            <button type="button" data-archive-backup class="px-3 py-1.5 rounded-xl text-xs font-medium bg-white border border-[#DCD7CD] text-[#2D2A26] hover:bg-[#F2EFEA] transition shrink-0 shadow-sm">先下載 JSON 備份</button>
+          </div>`,
+        confirmText: '確認封存',
+        onConfirm: archiveCurrentYear
+      });
+    }
+
+    function archiveCurrentYear() {
+      const y = state.year.displayYear || 2026;
+      archives.push({
+        id: 'ar_' + Date.now(),
+        year: y,
+        archivedAt: new Date().toISOString(),
+        data: clone({ year: state.year, quarter: state.quarter, day: state.day })
+      });
+      saveArchives();
+
+      const fresh = getEmptyState();
+      fresh.year.displayYear = y + 1;
+      fresh.activeTab = state.activeTab;
+      state = fresh;
+      saveState();
+
+      archiveView = 'current';
+      closeModal();
+      renderArchive();
+      showToast(`已封存 ${y} 年，年份推進為 ${y + 1} 年`);
+    }
+
+    // 還原為編輯中：若目前編輯區有內容，先自動封存，避免遺失
+    function restoreArchive(id) {
+      const a = archives.find((x) => x.id === id);
+      if (!a) return;
+      const hadData = hasAnyData({ year: state.year, quarter: state.quarter, day: state.day });
+      openModal({
+        title: `還原 ${a.year} 年為編輯中`,
+        html: `
+          <p class="text-xs text-[#57524B] leading-relaxed">還原後，這份封存會移回編輯區，成為目前編輯的年份，並從封存清單移除。</p>
+          <p class="text-xs leading-relaxed ${hadData ? 'text-[#A46043]' : 'text-[#767169]'}">${hadData
+            ? `目前編輯中的 ${state.year.displayYear || 2026} 年內容會先自動存入歷年封存，不會遺失。`
+            : '目前編輯區為空白，還原後會直接取代。'}</p>`,
+        confirmText: '確認還原',
+        onConfirm: () => {
+          const remaining = archives.filter((x) => x.id !== id);
+          if (hadData) {
+            remaining.push({
+              id: 'ar_' + Date.now(),
+              year: state.year.displayYear || 2026,
+              archivedAt: new Date().toISOString(),
+              data: clone({ year: state.year, quarter: state.quarter, day: state.day })
+            });
+          }
+          archives = remaining;
+          saveArchives();
+
+          const next = normalizeState({
+            ...state,
+            year: clone(a.data.year),
+            quarter: clone(a.data.quarter),
+            day: clone(a.data.day)
+          });
+          next.year.displayYear = a.year;
+          state = next;
+          saveState();
+
+          archiveView = 'current';
+          closeModal();
+          renderArchive();
+          showToast(`已還原 ${a.year} 年為編輯中`);
+        }
+      });
+    }
+
+    // 刪除封存：兩段式二次確認
+    function deleteArchive(id) {
+      const a = archives.find((x) => x.id === id);
+      if (!a) return;
+      openModal({
+        title: `刪除 ${a.year} 年的封存？`,
+        html: '<p class="text-xs text-[#57524B] leading-relaxed">這會移除此封存快照。接下來會再次確認。</p>',
+        confirmText: '下一步',
+        onConfirm: () => {
+          openModal({
+            title: '再次確認：永久刪除封存',
+            html: '<p class="text-xs text-[#B84A42] leading-relaxed">刪除後無法復原。如尚未備份，請先取消並匯出 JSON 備份。</p>',
+            confirmText: '永久刪除',
+            onConfirm: () => {
+              archives = archives.filter((x) => x.id !== id);
+              saveArchives();
+              if (archiveView === id) archiveView = 'current';
+              closeModal();
+              renderArchive();
+              showToast(`已刪除 ${a.year} 年的封存`);
+            }
+          });
+        }
+      });
+    }
+
+    // 年份分頁事件（事件委派）
+    document.getElementById('archiveList').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-archive-id]');
+      if (!btn) return;
+      archiveView = btn.dataset.archiveId;
+      renderArchive();
+    });
+    document.getElementById('archiveMain').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-action]');
+      if (!btn || btn.disabled) return;
+      const act = btn.dataset.action;
+      if (act === 'archive-year') openArchiveModal();
+      if (act === 'restore-archive') restoreArchive(btn.dataset.id);
+      if (act === 'delete-archive') deleteArchive(btn.dataset.id);
+    });
+    document.getElementById('modalContent').addEventListener('click', (e) => {
+      if (e.target.closest('[data-archive-backup]')) exportJsonBackup();
+    });
 
     // 啟動
     switchTab(state.activeTab || 'year');
