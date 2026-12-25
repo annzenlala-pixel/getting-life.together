@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>三層級個人生產力系統（年 / 季 / 日）</title>
   <link rel="icon" type="image/png" href="./heart.png?v=2">
   <style>
@@ -61,51 +61,35 @@
       font-weight: 700;
       font-size: 16px;
       letter-spacing: 0.02em;
+      white-space: nowrap;
     }
 
     .year-controls {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
+      gap: 8px;
       background: var(--surface);
       border: 1px solid var(--line);
       border-radius: 10px;
-      padding: 4px 8px;
+      padding: 5px 10px;
     }
 
-    .year-controls select,
+    .year-controls label {
+      white-space: nowrap;
+    }
+
     .year-controls input[type="number"] {
       border: 1px solid var(--line);
       border-radius: 7px;
-      padding: 4px 8px;
+      padding: 5px 8px;
       font-size: 13px;
       background: var(--surface-soft);
       color: var(--ink);
+      width: 90px;
     }
 
-    .tabs {
-      display: inline-flex;
-      background: var(--surface);
-      border: 1px solid var(--line);
-      border-radius: 12px;
-      padding: 3px;
-      gap: 2px;
-    }
-
-    .tab-btn {
-      border: 0;
-      background: transparent;
-      color: var(--muted);
-      padding: 7px 14px;
-      border-radius: 9px;
-      font-size: 14px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-
-    .tab-btn.active {
-      background: var(--accent);
-      color: #fff;
+    .year-controls button {
+      white-space: nowrap;
     }
 
     .actions {
@@ -123,6 +107,7 @@
       color: var(--ink);
       padding: 6px 11px;
       font-size: 13px;
+      white-space: nowrap;
     }
 
     button:hover { background: var(--surface-soft); }
@@ -140,7 +125,57 @@
     main {
       max-width: 1120px;
       margin: 0 auto;
-      padding: 20px 16px 64px;
+      padding: 20px 16px calc(108px + env(safe-area-inset-bottom));
+    }
+
+    /* 固定在底部的三層級分頁列 */
+    .bottom-nav {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 30;
+      background: rgba(251, 250, 247, 0.96);
+      backdrop-filter: blur(10px);
+      border-top: 1px solid var(--line);
+      padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
+    }
+
+    .bottom-nav-inner {
+      max-width: 720px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .tab-btn {
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      padding: 8px 6px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      line-height: 1.25;
+      white-space: normal;
+    }
+
+    .tab-btn .tab-icon {
+      font-size: 16px;
+      line-height: 1;
+    }
+
+    .tab-btn.active {
+      background: var(--accent-soft);
+      border-color: #c8d8cf;
+      color: var(--accent);
     }
 
     .card {
@@ -342,7 +377,7 @@
 
     .status-toast {
       position: fixed;
-      bottom: 18px;
+      bottom: 88px;
       right: 18px;
       background: var(--ink);
       color: #fff;
@@ -370,18 +405,11 @@
       <div class="brand-group">
         <div class="brand">三層級生產力系統</div>
         <div class="year-controls">
-          <label class="muted" for="yearSelect">年度</label>
-          <select id="yearSelect"></select>
-          <input id="newYearInput" type="number" min="1900" max="2100" placeholder="新增年" style="width:82px" />
+          <label class="muted" for="yearInput">年度</label>
+          <input id="yearInput" type="number" min="1900" max="2100" placeholder="2026" />
           <button id="addYearBtn" type="button">+ 新增</button>
         </div>
       </div>
-
-      <nav class="tabs" aria-label="分頁切換">
-        <button class="tab-btn active" data-page="year">1. 年</button>
-        <button class="tab-btn" data-page="quarter">2. 季</button>
-        <button class="tab-btn" data-page="day">3. 日</button>
-      </nav>
 
       <div class="actions">
         <button id="exportBtn" type="button">匯出 JSON</button>
@@ -524,6 +552,24 @@
     </section>
   </main>
 
+  <!-- 固定底部三層級分頁列 -->
+  <nav class="bottom-nav" aria-label="分頁切換">
+    <div class="bottom-nav-inner">
+      <button class="tab-btn active" data-page="year" type="button">
+        <span class="tab-icon" aria-hidden="true">◎</span>
+        <span>年 Layer 1</span>
+      </button>
+      <button class="tab-btn" data-page="quarter" type="button">
+        <span class="tab-icon" aria-hidden="true">▥</span>
+        <span>季 Layer 2</span>
+      </button>
+      <button class="tab-btn" data-page="day" type="button">
+        <span class="tab-icon" aria-hidden="true">✎</span>
+        <span>日 Execution</span>
+      </button>
+    </div>
+  </nav>
+
   <!-- 清空歸零二次確認 Modal -->
   <div id="clearModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="clearTitle">
     <div class="modal">
@@ -625,232 +671,4 @@
     let toastTimer;
     function showToast(msg) {
       const el = document.getElementById("toast");
-      el.textContent = msg;
-      el.classList.add("show");
-      clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => el.classList.remove("show"), 1600);
-    }
-
-    function currentYearObj() {
-      return state.years[state.activeYear];
-    }
-
-    function currentQuarterObj() {
-      return currentYearObj().quarters[state.activeQuarter];
-    }
-
-    function escapeHtml(str) {
-      return String(str || "")
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
-    }
-
-    function renderAll() {
-      renderHeader();
-      renderPages();
-      renderYearPage();
-      renderQuarterPage();
-      renderDayPage();
-    }
-
-    function renderHeader() {
-      const sel = document.getElementById("yearSelect");
-      const years = Object.keys(state.years).sort();
-      sel.innerHTML = years.map(y => `<option value="${y}" ${y === state.activeYear ? "selected" : ""}>${y}</option>`).join("");
-
-      document.querySelectorAll(".tab-btn").forEach(btn => {
-        btn.classList.toggle("active", btn.dataset.page === state.activePage);
-      });
-    }
-
-    function renderPages() {
-      document.getElementById("page-year").classList.toggle("hidden", state.activePage !== "year");
-      document.getElementById("page-quarter").classList.toggle("hidden", state.activePage !== "quarter");
-      document.getElementById("page-day").classList.toggle("hidden", state.activePage !== "day");
-    }
-
-    function renderYearPage() {
-      const yData = currentYearObj();
-      document.getElementById("yearHeading").textContent = `${state.activeYear} 年度 Mantra 與方向`;
-      document.getElementById("yearMantra").value = yData.mantra || "";
-      document.getElementById("yearReview").value = yData.review || "";
-
-      const pillarsGrid = document.getElementById("pillarsGrid");
-      pillarsGrid.innerHTML = yData.pillars.map((p, idx) => {
-        const done = p.squares.filter(Boolean).length;
-        const pct = Math.round((done / p.squares.length) * 100);
-        return `
-          <div class="pillar">
-            <div class="pillar-top">
-              <input type="text" value="${escapeHtml(p.name)}" data-p-name="${idx}" style="font-weight:700;padding:5px 8px" />
-              <button type="button" data-p-del="${idx}" title="刪除區塊">✕</button>
-            </div>
-            <div style="display:flex;gap:6px;margin-bottom:6px">
-              <select data-p-type="${idx}" style="width:auto;padding:4px 8px;font-size:12px">
-                <option value="Input" ${p.goalType === "Input" ? "selected" : ""}>Input Goal</option>
-                <option value="Output" ${p.goalType === "Output" ? "selected" : ""}>Output Goal</option>
-              </select>
-              <span class="muted" style="align-self:center">${pct}%（${done}/${p.squares.length}）</span>
-            </div>
-            <input type="text" placeholder="Input（可控行動）" value="${escapeHtml(p.inputGoal)}" data-p-input="${idx}" style="margin-bottom:6px;padding:6px 8px;font-size:13px" />
-            <input type="text" placeholder="Output（慶祝里程碑）" value="${escapeHtml(p.outputGoal)}" data-p-output="${idx}" style="padding:6px 8px;font-size:13px" />
-            <div class="squares">
-              ${p.squares.map((on, sIdx) => `<button type="button" class="sq ${on ? "on" : ""}" data-p-sq="${idx}:${sIdx}" aria-label="格數 ${sIdx + 1}"></button>`).join("")}
-            </div>
-          </div>
-        `;
-      }).join("");
-
-      const monthsGrid = document.getElementById("monthsGrid");
-      monthsGrid.innerHTML = MONTHS.map((m, i) => `
-        <div class="month-box">
-          <div class="month-title">${m}</div>
-          <textarea data-month="${i}" style="min-height:66px;font-size:12px" placeholder="旅行、節點、里程碑...">${escapeHtml(yData.months[i] || "")}</textarea>
-        </div>
-      `).join("");
-    }
-
-    function renderQuarterPage() {
-      const q = currentQuarterObj();
-      document.getElementById("quarterHeading").textContent = `${state.activeYear} ${state.activeQuarter}｜12 週衝刺`;
-      document.querySelectorAll(".q-pill").forEach(btn => {
-        btn.classList.toggle("active", btn.dataset.q === state.activeQuarter);
-      });
-
-      document.getElementById("ratioMain").value = q.ratio.main || "";
-      document.getElementById("ratioSub").value = q.ratio.sub || "";
-      document.getElementById("ratioMaint").value = q.ratio.maint || "";
-      document.getElementById("refGood").value = q.reflection.good || "";
-      document.getElementById("refBad").value = q.reflection.bad || "";
-      document.getElementById("refKeep").value = q.reflection.keep || "";
-
-      const list = document.getElementById("projectsList");
-      if (!q.projects.length) {
-        list.innerHTML = `<p class="muted">尚無專案，按右上角「+ 新增專案」開始拆解。</p>`;
-        return;
-      }
-      list.innerHTML = q.projects.map((proj, idx) => `
-        <div class="pillar">
-          <div class="pillar-top">
-            <input type="text" value="${escapeHtml(proj.title)}" data-proj-title="${idx}" placeholder="專案名稱" style="font-weight:700" />
-            <button type="button" data-proj-del="${idx}">✕</button>
-          </div>
-          <textarea data-proj-criteria="${idx}" placeholder="本季成功標準與里程碑..." style="min-height:68px;margin-bottom:8px">${escapeHtml(proj.criteria || "")}</textarea>
-          <button type="button" class="primary" data-proj-to-day="${idx}">一鍵帶到今天 One Thing</button>
-        </div>
-      `).join("");
-    }
-
-    function renderDayPage() {
-      const day = currentYearObj().day;
-      document.getElementById("dayHeading").textContent = `${state.activeYear} ${state.activeQuarter}｜Today's One Thing`;
-      document.getElementById("oneThingDone").checked = !!day.oneThingDone;
-      document.getElementById("oneThingText").value = day.oneThing || "";
-      document.getElementById("lowEnergyToggle").checked = !!day.lowEnergy;
-      document.getElementById("dayJournal").value = day.journal || "";
-
-      const habitsEl = document.getElementById("habitsList");
-      if (!day.habits.length) {
-        habitsEl.innerHTML = `<p class="muted">尚未新增保底習慣（例如步數、伸展、喝水）。</p>`;
-        return;
-      }
-      habitsEl.innerHTML = day.habits.map((h, idx) => `
-        <div class="habit-row">
-          <input type="checkbox" ${h.done ? "checked" : ""} data-h-done="${idx}" style="width:18px;height:18px" />
-          <input type="text" value="${escapeHtml(h.text)}" data-h-text="${idx}" placeholder="保底項目" />
-          <button type="button" data-h-del="${idx}">✕</button>
-        </div>
-      `).join("");
-    }
-
-    function downloadJsonBackup() {
-      const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      const stamp = new Date().toISOString().slice(0, 10);
-      a.href = url;
-      a.download = `productivity-backup-${stamp}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
-      showToast("已下載 JSON 備份");
-    }
-
-    // 事件綁定
-    document.getElementById("yearSelect").addEventListener("change", (e) => {
-      state.activeYear = e.target.value;
-      saveState();
-      renderAll();
-    });
-
-    document.getElementById("addYearBtn").addEventListener("click", () => {
-      const input = document.getElementById("newYearInput");
-      const yr = String(input.value || "").trim();
-      if (!/^\d{4}$/.test(yr)) {
-        showToast("請輸入 4 位數年份");
-        return;
-      }
-      if (!state.years[yr]) {
-        state.years[yr] = createEmptyYearData();
-      }
-      state.activeYear = yr;
-      input.value = "";
-      saveState();
-      renderAll();
-    });
-
-    document.querySelectorAll(".tab-btn").forEach(btn => {
-      btn.addEventListener("click", () => {
-        state.activePage = btn.dataset.page;
-        saveState();
-        renderPages();
-        renderHeader();
-      });
-    });
-
-    document.getElementById("yearMantra").addEventListener("input", (e) => {
-      currentYearObj().mantra = e.target.value;
-      saveState();
-    });
-
-    document.getElementById("yearReview").addEventListener("input", (e) => {
-      currentYearObj().review = e.target.value;
-      saveState();
-    });
-
-    document.getElementById("addPillarBtn").addEventListener("click", () => {
-      currentYearObj().pillars.push({
-        id: "p_" + Date.now(),
-        name: "新區塊",
-        goalType: "Input",
-        inputGoal: "",
-        outputGoal: "",
-        squares: Array(10).fill(false)
-      });
-      saveState();
-      renderYearPage();
-    });
-
-    document.getElementById("pillarsGrid").addEventListener("input", (e) => {
-      const p = currentYearObj().pillars;
-      if (e.target.dataset.pName !== undefined) p[e.target.dataset.pName].name = e.target.value;
-      if (e.target.dataset.pInput !== undefined) p[e.target.dataset.pInput].inputGoal = e.target.value;
-      if (e.target.dataset.pOutput !== undefined) p[e.target.dataset.pOutput].outputGoal = e.target.value;
-      saveState();
-    });
-
-    document.getElementById("pillarsGrid").addEventListener("change", (e) => {
-      if (e.target.dataset.pType !== undefined) {
-        currentYearObj().pillars[e.target.dataset.pType].goalType = e.target.value;
-        saveState();
-      }
-    });
-
-    document.getElementById("pillarsGrid").addEventListener("click", (e) => {
-      const pillars = currentYearObj().pillars;
-      if (e.target.dataset.pDel !== undefined) {
-        pillars.splice(Number(e.target.dataset.pDel), 1);
-        saveState();
-        renderYearPage();
-      
+      el.
