@@ -8,7 +8,6 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="icon" type="image/png" href="./life.png?v=2">
   <style>
     :root {
       --bg-paper: #F8F7F4;
@@ -1099,9 +1098,12 @@
                     </span>
                     <span class="text-xs sm:text-sm ${m.done ? 'line-through text-[#9C968D]' : 'text-[#2D2A26]'} truncate">${escapeHtml(m.text)}</span>
                   </button>
-                  <button data-qaction="send-today" data-text="${escapeAttr(m.text)}" title="帶到今天 One Thing" class="px-2.5 py-1 rounded-xl text-[11px] font-medium bg-[#EEF3EF] text-[#526E58] hover:bg-[#DDE7DF] transition shrink-0">
-                    帶到今天
-                  </button>
+                  <div class="flex items-center gap-1 shrink-0">
+                    <button data-qaction="send-today" data-text="${escapeAttr(m.text)}" title="帶到今天 One Thing" class="px-2.5 py-1 rounded-xl text-[11px] font-medium bg-[#EEF3EF] text-[#526E58] hover:bg-[#DDE7DF] transition">
+                      帶到今天
+                    </button>
+                    <button data-qaction="del-ms" data-pid="${proj.id}" data-mid="${m.id}" title="刪除里程碑" aria-label="刪除里程碑" class="w-6 h-6 rounded-lg text-xs text-[#9C968D] hover:text-[#C27B5C] hover:bg-[#F9EFEA] transition">✕</button>
+                  </div>
                 </div>
               `).join('')}
             </div>
@@ -1197,6 +1199,24 @@
       if (!btn) return;
       const action = btn.dataset.qaction;
       const qData = state.quarter.byQuarter[state.quarter.active];
+
+      if (action === 'del-ms') {
+        const proj = qData.projects.find((p) => p.id === btn.dataset.pid);
+        const ms = proj && proj.milestones.find((m) => m.id === btn.dataset.mid);
+        if (!proj || !ms) return;
+        openModal({
+          title: '刪除里程碑？',
+          html: `<p class="text-xs text-[#57524B] leading-relaxed">「${escapeHtml(ms.text)}」將從「${escapeHtml(proj.title)}」移除，無法復原。</p>`,
+          onConfirm: () => {
+            proj.milestones = proj.milestones.filter((m) => m.id !== ms.id);
+            saveState();
+            renderQuarter();
+            closeModal();
+            showToast('已刪除里程碑');
+          }
+        });
+        return;
+      }
 
       if (action === 'del-proj') {
         qData.projects = qData.projects.filter((p) => p.id !== btn.dataset.pid);
