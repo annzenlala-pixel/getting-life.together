@@ -99,6 +99,7 @@
 
       <!-- 右上角資料管理工具列 -->
       <div class="flex items-center gap-1.5 shrink-0">
+        <button id="btnAuth" type="button" title="使用 Google 帳號登入" class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-medium bg-white border border-[#E8E5DE] text-[#57524B] hover:bg-[#F2EFEA] transition">登入</button>
         <button id="btnExport" title="匯出 JSON 備份" class="px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-medium bg-white border border-[#E8E5DE] text-[#57524B] hover:bg-[#F2EFEA] transition">
           匯出 JSON
         </button>
@@ -2020,6 +2021,114 @@
 
     // 啟動
     switchTab(state.activeTab || 'year');
+  </script>
+  <!-- Google 登入（Firebase Auth）：獨立模組，不影響既有功能與 localStorage -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+    import {
+      getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect,
+      getRedirectResult, onAuthStateChanged, signOut
+    } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
+
+    // ===== Firebase 設定（請替換為你的專案設定；仍為 YOUR_ 開頭時會顯示「尚未設定」）=====
+    const firebaseConfig = {
+      apiKey: "YOUR_API_KEY",
+      authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
+      projectId: "YOUR_PROJECT_ID",
+      appId: "YOUR_APP_ID"
+    };
+
+    const btnAuth = document.getElementById('btnAuth');
+    const notify = (msg) => { if (typeof window.showToast === 'function') window.showToast(msg); };
+    const isConfigured = Object.values(firebaseConfig).every((v) => v && !String(v).startsWith('YOUR_'));
+
+    let auth = null;
+    let provider = null;
+    if (isConfigured) {
+      try {
+        const app = initializeApp(firebaseConfig);
+        auth = getAuth(app);
+        provider = new GoogleAuthProvider();
+        provider.setCustomParameters({ prompt: 'select_account' });
+      } catch (err) {
+        console.error('Firebase 初始化失敗', err);
+        auth = null;
+      }
+    }
+
+    // 以 DOM API 組成按鈕內容，避免把帳號名稱當成 HTML 解析
+    function renderAuth(user) {
+      btnAuth.textContent = '';
+      btnAuth.dataset.state = user ? 'in' : 'out';
+      btnAuth.title = user ? `已登入：${user.email || ''}（點擊登出）` : '使用 Google 帳號登入';
+      if (user) {
+        if (user.photoURL) {
+          const img = document.createElement('img');
+          img.src = user.photoURL;
+          img.alt = '';
+          img.referrerPolicy = 'no-referrer';
+          img.className = 'w-4 h-4 rounded-full';
+          btnAuth.appendChild(img);
+        } else {
+          const dot = document.createElement('span');
+          dot.className = 'w-4 h-4 rounded-full bg-[#EEF3EF] text-[#526E58] text-[10px] font-semibold flex items-center justify-center';
+          dot.textContent = ((user.displayName || user.email || '?').trim().charAt(0) || '?').toUpperCase();
+          btnAuth.appendChild(dot);
+        }
+      }
+      const label = document.createElement('span');
+      label.textContent = user ? '登出' : '登入';
+      btnAuth.appendChild(label);
+    }
+
+    async function login() {
+      if (!auth) {
+        notify('尚未設定 Firebase，請先替換 firebaseConfig');
+        return;
+      }
+      try {
+        const result = await signInWithPopup(auth, provider);
+        notify('已登入：' + (result.user.email || result.user.displayName || ''));
+      } catch (err) {
+        if (err.code === 'auth/popup-blocked') {
+          // 彈窗被瀏覽器阻擋 → 改用跳轉登入（回來時由 getRedirectResult 處理）
+          try {
+            await signInWithRedirect(auth, provider);
+          } catch (err2) {
+            notify('登入失敗：' + (err2.message || err2.code));
+          }
+          return;
+        }
+        if (err.code === 'auth/popup-closed-by-user' || err.code === 'auth/cancelled-popup-request') {
+          notify('已取消登入');
+          return;
+        }
+        notify('登入失敗：' + (err.message || err.code));
+      }
+    }
+
+    async function logout() {
+      if (!auth) return;
+      try {
+        await signOut(auth);
+        notify('已登出，本機資料仍保留在此瀏覽器');
+      } catch (err) {
+        notify('登出失敗：' + (err.message || err.code));
+      }
+    }
+
+    btnAuth.addEventListener('click', () => {
+      if (auth && auth.currentUser) logout();
+      else login();
+    });
+
+    renderAuth(null);
+    if (auth) {
+      onAuthStateChanged(auth, (user) => renderAuth(user));
+      getRedirectResult(auth)
+        .then((res) => { if (res && res.user) notify('已登入：' + (res.user.email || '')); })
+        .catch((err) => notify('登入失敗：' + (err.message || err.code)));
+    }
   </script>
 </body>
 </html>
