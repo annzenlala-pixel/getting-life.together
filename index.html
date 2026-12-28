@@ -8,7 +8,6 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="icon" type="image/png" href="./life.png?v=2">
   <style>
     :root {
       --bg-paper: #F8F7F4;
@@ -1304,8 +1303,34 @@
     });
 
     // ==================== 渲染：日 Execution ====================
+    // 以本機日期產生 YYYY-MM-DD（offsetDays 可取得昨天、明天）
+    function dateKey(offsetDays = 0) {
+      const d = new Date();
+      d.setDate(d.getDate() + offsetDays);
+      return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    }
+
+    // 跨日後，把「已順延」的 One Thing 轉成「昨天順延」，保留內容
+    function carryOverPostponedOneThing() {
+      const ot = state.day.oneThing;
+      // 舊版資料只有「已順延明天」標籤、沒有日期：視為昨天按的
+      if (ot.source === '已順延明天' && !ot.postponedOn) {
+        ot.postponed = true;
+        ot.postponedOn = dateKey(-1);
+      }
+      if (ot.postponed && ot.postponedOn && ot.postponedOn !== dateKey()) {
+        const yesterday = dateKey(-1);
+        ot.source = ot.postponedOn === yesterday ? '昨天順延' : ot.postponedOn.slice(5).replace('-', '/') + ' 順延';
+        ot.postponed = false;
+        ot.postponedOn = '';
+        ot.done = false;
+        saveState();
+      }
+    }
+
     function renderDay() {
       const d = state.day;
+      carryOverPostponedOneThing();
 
       const now = new Date();
       const weekdays = ['日', '一', '二', '三', '四', '五', '六'];
@@ -1431,14 +1456,19 @@
     document.getElementById('btnPostponeOneThing').addEventListener('click', () => {
       state.day.oneThing.source = '已順延明天';
       state.day.oneThing.done = false;
+      state.day.oneThing.postponed = true;
+      state.day.oneThing.postponedOn = dateKey();
       saveState();
       renderDay();
       showToast('沒關係，已柔和標記順延明天');
     });
 
     document.getElementById('btnReturnQuarter').addEventListener('click', () => {
+      // 退回季重評：今天的 One Thing 移出今天（清空），回到季分頁重新評估
+      state.day.oneThing = { text: '', done: false, source: '', postponed: false, postponedOn: '' };
+      saveState();
       switchTab('quarter');
-      showToast('已退回季分頁，可重新評估本季優先順序');
+      showToast('已退回季分頁重評，今天的 One Thing 已移出');
     });
 
     document.getElementById('mediumTaskInput').addEventListener('input', (e) => {
@@ -2053,7 +2083,7 @@
         applyingRemote = true;
         try {
           state = normalizeState(payload.state);
-          archives = sanitizeArchives(payload.archives || []);
+archives = sanitizeArchives(payload.archives || []);
           saveState();
           saveArchives();
           archiveView = 'current';
