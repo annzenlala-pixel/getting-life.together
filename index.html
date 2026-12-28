@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="icon" type="image/png" href="./life.png?v=2">
+    <link rel="icon" type="image/png" href="./life.png?v=2">
   <style>
     :root {
       --bg-paper: #F8F7F4;
@@ -99,6 +99,7 @@
 
       <!-- 右上角資料管理工具列 -->
       <div class="flex items-center gap-1.5 shrink-0">
+        <button id="btnAuth" type="button" title="使用 Google 帳號登入" class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-medium bg-white border border-[#E8E5DE] text-[#57524B] hover:bg-[#F2EFEA] transition">登入</button>
         <button id="btnExport" title="匯出 JSON 備份" class="px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-medium bg-white border border-[#E8E5DE] text-[#57524B] hover:bg-[#F2EFEA] transition">
           匯出 JSON
         </button>
@@ -471,6 +472,22 @@
     </div>
   </div>
 
+  <!-- 首次雲端同步：衝突選擇彈窗 -->
+  <div id="syncConflictBackdrop" class="fixed inset-0 z-50 bg-[#2D2A26]/45 backdrop-blur-[2px] hidden items-center justify-center p-4">
+    <div class="bg-white w-full max-w-md rounded-3xl border border-[#E8E5DE] shadow-2xl p-6 space-y-5">
+      <div class="space-y-1">
+        <h3 class="text-base font-semibold text-[#2D2A26]">選擇要同步的資料</h3>
+        <p class="text-xs text-[#767169] leading-relaxed">雲端與這台裝置都有資料。請選擇要保留哪一邊，另一邊會被覆蓋。之後的變更會依最後修改時間自動同步。</p>
+      </div>
+      <div class="grid grid-cols-1 gap-2">
+        <button id="btnSyncUseCloud" type="button" class="px-4 py-2.5 rounded-xl text-xs font-semibold bg-[#6E8B74] text-white hover:bg-[#5E7963] transition shadow-sm">使用雲端資料（覆蓋本機）</button>
+        <button id="btnSyncUseLocal" type="button" class="px-4 py-2.5 rounded-xl text-xs font-medium bg-white border border-[#DCD7CD] text-[#2D2A26] hover:bg-[#F2EFEA] transition">使用本機資料（覆蓋雲端）</button>
+        <button id="btnSyncBackupFirst" type="button" class="px-4 py-2.5 rounded-xl text-xs font-medium bg-[#F8F7F4] border border-[#E8E5DE] text-[#57524B] hover:bg-[#EFECE6] transition">先下載本機備份，再決定</button>
+        <button id="btnSyncLater" type="button" class="px-4 py-2.5 rounded-xl text-xs font-medium text-[#767169] hover:text-[#2D2A26] transition">稍後再說（暫不同步）</button>
+      </div>
+    </div>
+  </div>
+
   <!-- 輕量提示 Toast -->
   <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-2xl bg-[#2D2A26] text-white text-xs sm:text-sm font-medium shadow-lg pointer-events-none opacity-0 transition-all duration-200"></div>
 
@@ -593,9 +610,14 @@
       }
     }
 
+    let applyingRemote = false; // 套用雲端資料時不觸發回傳上傳
+    function notifyLocalChange() {
+      if (!applyingRemote && typeof window.__onLocalChange === 'function') window.__onLocalChange();
+    }
     function saveState() {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        notifyLocalChange();
       } catch (e) {
         // 忽略本機空間不足
       }
@@ -1282,8 +1304,34 @@
     });
 
     // ==================== 渲染：日 Execution ====================
+    // 以本機日期產生 YYYY-MM-DD（offsetDays 可取得昨天、明天）
+    function dateKey(offsetDays = 0) {
+      const d = new Date();
+      d.setDate(d.getDate() + offsetDays);
+      return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    }
+
+    // 跨日後，把「已順延」的 One Thing 轉成「昨天順延」，保留內容
+    function carryOverPostponedOneThing() {
+      const ot = state.day.oneThing;
+      // 舊版資料只有「已順延明天」標籤、沒有日期：視為昨天按的
+      if (ot.source === '已順延明天' && !ot.postponedOn) {
+        ot.postponed = true;
+        ot.postponedOn = dateKey(-1);
+      }
+      if (ot.postponed && ot.postponedOn && ot.postponedOn !== dateKey()) {
+        const yesterday = dateKey(-1);
+        ot.source = ot.postponedOn === yesterday ? '昨天順延' : ot.postponedOn.slice(5).replace('-', '/') + ' 順延';
+        ot.postponed = false;
+        ot.postponedOn = '';
+        ot.done = false;
+        saveState();
+      }
+    }
+
     function renderDay() {
       const d = state.day;
+      carryOverPostponedOneThing();
 
       const now = new Date();
       const weekdays = ['日', '一', '二', '三', '四', '五', '六'];
@@ -1409,14 +1457,19 @@
     document.getElementById('btnPostponeOneThing').addEventListener('click', () => {
       state.day.oneThing.source = '已順延明天';
       state.day.oneThing.done = false;
+      state.day.oneThing.postponed = true;
+      state.day.oneThing.postponedOn = dateKey();
       saveState();
       renderDay();
       showToast('沒關係，已柔和標記順延明天');
     });
 
     document.getElementById('btnReturnQuarter').addEventListener('click', () => {
+      // 退回季重評：今天的 One Thing 移出今天（清空），回到季分頁重新評估
+      state.day.oneThing = { text: '', done: false, source: '', postponed: false, postponedOn: '' };
+      saveState();
       switchTab('quarter');
-      showToast('已退回季分頁，可重新評估本季優先順序');
+      showToast('已退回季分頁重評，今天的 One Thing 已移出');
     });
 
     document.getElementById('mediumTaskInput').addEventListener('input', (e) => {
@@ -1704,6 +1757,7 @@
     function saveArchives() {
       try {
         localStorage.setItem(ARCHIVE_KEY, JSON.stringify(archives));
+        notifyLocalChange();
       } catch (e) {}
     }
 
@@ -2018,8 +2072,16 @@
       if (e.target.closest('[data-archive-backup]')) exportJsonBackup();
     });
 
-    // 啟動
-    switchTab(state.activeTab || 'year');
-  </script>
-</body>
-</html>
+    // 雲端同步介面（供 Firebase 模組使用）
+    window.__sync = {
+      getLocalSnapshot: () => ({
+        state: JSON.parse(JSON.stringify(state)),
+        archives: JSON.parse(JSON.stringify(archives))
+      }),
+      hasLocalData: () =>
+        hasAnyData({ year: state.year, quarter: state.quarter, day: state.day }) || archives.length > 0,
+      applyRemote: (payload) => {
+        applyingRemote = true;
+        try {
+          state = normalizeState(payload.state);
+      
