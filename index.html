@@ -8,6 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="icon" type="image/png" href="./life.png?v=2">
   <style>
     :root {
       --bg-paper: #F8F7F4;
@@ -1303,34 +1304,8 @@
     });
 
     // ==================== 渲染：日 Execution ====================
-    // 以本機日期產生 YYYY-MM-DD（offsetDays 可取得昨天、明天）
-    function dateKey(offsetDays = 0) {
-      const d = new Date();
-      d.setDate(d.getDate() + offsetDays);
-      return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-    }
-
-    // 跨日後，把「已順延」的 One Thing 轉成「昨天順延」，保留內容
-    function carryOverPostponedOneThing() {
-      const ot = state.day.oneThing;
-      // 舊版資料只有「已順延明天」標籤、沒有日期：視為昨天按的
-      if (ot.source === '已順延明天' && !ot.postponedOn) {
-        ot.postponed = true;
-        ot.postponedOn = dateKey(-1);
-      }
-      if (ot.postponed && ot.postponedOn && ot.postponedOn !== dateKey()) {
-        const yesterday = dateKey(-1);
-        ot.source = ot.postponedOn === yesterday ? '昨天順延' : ot.postponedOn.slice(5).replace('-', '/') + ' 順延';
-        ot.postponed = false;
-        ot.postponedOn = '';
-        ot.done = false;
-        saveState();
-      }
-    }
-
     function renderDay() {
       const d = state.day;
-      carryOverPostponedOneThing();
 
       const now = new Date();
       const weekdays = ['日', '一', '二', '三', '四', '五', '六'];
@@ -1456,19 +1431,14 @@
     document.getElementById('btnPostponeOneThing').addEventListener('click', () => {
       state.day.oneThing.source = '已順延明天';
       state.day.oneThing.done = false;
-      state.day.oneThing.postponed = true;
-      state.day.oneThing.postponedOn = dateKey();
       saveState();
       renderDay();
       showToast('沒關係，已柔和標記順延明天');
     });
 
     document.getElementById('btnReturnQuarter').addEventListener('click', () => {
-      // 退回季重評：今天的 One Thing 移出今天（清空），回到季分頁重新評估
-      state.day.oneThing = { text: '', done: false, source: '', postponed: false, postponedOn: '' };
-      saveState();
       switchTab('quarter');
-      showToast('已退回季分頁重評，今天的 One Thing 已移出');
+      showToast('已退回季分頁，可重新評估本季優先順序');
     });
 
     document.getElementById('mediumTaskInput').addEventListener('input', (e) => {
@@ -2083,4 +2053,324 @@
         applyingRemote = true;
         try {
           state = normalizeState(payload.state);
-      
+          archives = sanitizeArchives(payload.archives || []);
+          saveState();
+          saveArchives();
+          archiveView = 'current';
+          switchTab(state.activeTab || 'year');
+        } finally {
+          applyingRemote = false;
+        }
+      }
+    };
+
+    // 啟動
+    switchTab(state.activeTab || 'year');
+  </script>
+  <!-- Google 登入 + Firestore 雲端同步（獨立模組） -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+    import {
+      getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect,
+      getRedirectResult, onAuthStateChanged, signOut
+    } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
+    import {
+      getFirestore, doc, getDoc, setDoc, onSnapshot
+    } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyCX3gr0Hx4w6Oh0H6SVkQdz7hWMWjkQWQI",
+      authDomain: "gettingliketo.firebaseapp.com",
+      projectId: "gettingliketo",
+      appId: "1:844327922104:web:71cf15636892329f5b474d"
+    };
+
+    const btnAuth = document.getElementById('btnAuth');
+    const notify = (msg) => { if (typeof window.showToast === 'function') window.showToast(msg); };
+    const isConfigured = Object.values(firebaseConfig).every((v) => v && !String(v).startsWith('YOUR_'));
+
+    let auth = null;
+    let provider = null;
+    let db = null;
+    if (isConfigured) {
+      try {
+        const app = initializeApp(firebaseConfig);
+        auth = getAuth(app);
+        db = getFirestore(app);
+        provider = new GoogleAuthProvider();
+        provider.setCustomParameters({ prompt: 'select_account' });
+      } catch (err) {
+        console.error('Firebase 初始化失敗', err);
+        auth = null;
+        db = null;
+      }
+    }
+
+    // ---- 同步中繼資料（僅存於本機，不影響既有 state 結構）----
+    const META_KEY = 'three_layer_productivity_sync_meta_v1';
+    function getMeta() {
+      try { return JSON.parse(localStorage.getItem(META_KEY)) || {}; } catch (e) { return {}; }
+    }
+    function setMeta(m) {
+      try { localStorage.setItem(META_KEY, JSON.stringify(m)); } catch (e) {}
+    }
+
+    let currentUid = null;
+    let paused = false;        // 使用者選擇「稍後再說」
+    let uploadTimer = null;
+    let unsubscribe = null;
+
+    // 本機有變更：記錄修改時間，並防抖 1.5 秒後上傳
+    window.__onLocalChange = () => {
+      const meta = getMeta();
+      meta.localUpdatedAt = Date.now();
+      setMeta(meta);
+      if (!currentUid || paused) return;
+      clearTimeout(uploadTimer);
+      uploadTimer = setTimeout(() => {
+        uploadTimer = null;
+        uploadNow();
+      }, 1500);
+    };
+
+    function docRef(uid) {
+      return doc(db, 'users', uid);
+    }
+
+    function parseRemote(data) {
+      if (!data || typeof data.data !== 'string') return null;
+      try {
+        return { payload: JSON.parse(data.data), updatedAt: Number(data.updatedAt) || 0 };
+      } catch (e) {
+        return null;
+      }
+    }
+
+    async function uploadNow() {
+      if (!currentUid || !db) return;
+      const updatedAt = getMeta().localUpdatedAt || Date.now();
+      try {
+        await setDoc(docRef(currentUid), {
+          data: JSON.stringify(window.__sync.getLocalSnapshot()),
+          updatedAt
+        });
+        setMeta({ ...getMeta(), uid: currentUid, lastSyncedAt: updatedAt });
+      } catch (err) {
+        console.error(err);
+        notify('雲端同步失敗：' + (err.message || err.code));
+      }
+    }
+
+    function applyRemote(remote) {
+      window.__sync.applyRemote(remote.payload);
+      setMeta({
+        ...getMeta(),
+        uid: currentUid,
+        localUpdatedAt: remote.updatedAt,
+        lastSyncedAt: remote.updatedAt
+      });
+    }
+
+    // 首次同步時，雲端與本機都有資料 → 讓使用者選擇
+    function askConflictChoice() {
+      return new Promise((resolve) => {
+        const el = document.getElementById('syncConflictBackdrop');
+        const hide = () => {
+          el.classList.add('hidden');
+          el.classList.remove('flex');
+          cleanup();
+        };
+        const handlers = {
+          btnSyncUseCloud: () => { hide(); resolve('cloud'); },
+          btnSyncUseLocal: () => { hide(); resolve('local'); },
+          btnSyncBackupFirst: () => { window.exportJsonBackup(); },
+          btnSyncLater: () => { hide(); resolve('later'); }
+        };
+        const bound = Object.entries(handlers).map(([id, fn]) => {
+          const b = document.getElementById(id);
+          b.addEventListener('click', fn);
+          return [b, fn];
+        });
+        function cleanup() {
+          bound.forEach(([b, fn]) => b.removeEventListener('click', fn));
+        }
+        el.classList.remove('hidden');
+        el.classList.add('flex');
+      });
+    }
+
+    // 登入後的初始同步：決定以誰為準
+    async function initialSync(uid) {
+      const snap = await getDoc(docRef(uid));
+      const remote = parseRemote(snap.data());
+      const hasLocal = window.__sync.hasLocalData();
+      const meta = getMeta();
+      const localUpdatedAt = meta.localUpdatedAt || 0;
+
+      if (!remote && !hasLocal) {
+        setMeta({ ...meta, uid });
+        return 'ready';
+      }
+      if (!remote) {
+        setMeta({ ...meta, uid });
+        await uploadNow();
+        notify('已建立雲端備份');
+        return 'ready';
+      }
+      if (!hasLocal) {
+        applyRemote(remote);
+        notify('已從雲端載入資料');
+        return 'ready';
+      }
+
+      const firstTimeOnDevice = meta.uid !== uid || !meta.lastSyncedAt;
+      if (firstTimeOnDevice) {
+        const choice = await askConflictChoice();
+        if (choice === 'cloud') {
+          applyRemote(remote);
+          notify('已使用雲端資料');
+        } else if (choice === 'local') {
+          setMeta({ ...getMeta(), uid });
+          await uploadNow();
+          notify('已使用本機資料覆蓋雲端');
+        } else {
+          notify('已暫不同步，本機資料保留在此瀏覽器');
+          return 'paused';
+        }
+        return 'ready';
+      }
+
+      // 之後的同步：最後修改時間較新者為準
+      if (remote.updatedAt > localUpdatedAt) {
+        applyRemote(remote);
+      } else {
+        await uploadNow();
+      }
+      return 'ready';
+    }
+
+    // 監聽雲端變更（其他裝置修改時即時套用）
+    function startListener(uid) {
+      stopListener();
+      unsubscribe = onSnapshot(docRef(uid), (snap) => {
+        if (snap.metadata.hasPendingWrites || snap.metadata.fromCache) return;
+        const remote = parseRemote(snap.data());
+        if (!remote) return;
+        const meta = getMeta();
+        const localUpdatedAt = meta.localUpdatedAt || 0;
+        const lastSynced = meta.lastSyncedAt || 0;
+        if (remote.updatedAt <= lastSynced || remote.updatedAt <= localUpdatedAt) return;
+        if (uploadTimer) return; // 本機尚有待上傳的修改，以本機為準
+        applyRemote(remote);
+        notify('已同步其他裝置的最新資料');
+      }, (err) => {
+        notify('雲端監聽失敗：' + (err.message || err.code));
+      });
+    }
+    function stopListener() {
+      if (typeof unsubscribe === 'function') unsubscribe();
+      unsubscribe = null;
+    }
+
+    async function handleSignedIn(user) {
+      currentUid = user.uid;
+      paused = false;
+      if (!db) return;
+      try {
+        const result = await initialSync(user.uid);
+        if (currentUid !== user.uid) return;
+        if (result === 'ready') startListener(user.uid);
+        else paused = true;
+      } catch (err) {
+        console.error(err);
+        notify('雲端同步初始化失敗：' + (err.message || err.code));
+      }
+    }
+
+    function handleSignedOut() {
+      stopListener();
+      clearTimeout(uploadTimer);
+      uploadTimer = null;
+      currentUid = null;
+      paused = false;
+    }
+
+    // ---- 登入 / 登出 ----
+    function renderAuth(user) {
+      btnAuth.textContent = '';
+      btnAuth.dataset.state = user ? 'in' : 'out';
+      btnAuth.title = user ? `已登入：${user.email || ''}（點擊登出）` : '使用 Google 帳號登入';
+      if (user) {
+        if (user.photoURL) {
+          const img = document.createElement('img');
+          img.src = user.photoURL;
+          img.alt = '';
+          img.referrerPolicy = 'no-referrer';
+          img.className = 'w-4 h-4 rounded-full';
+          btnAuth.appendChild(img);
+        } else {
+          const dot = document.createElement('span');
+          dot.className = 'w-4 h-4 rounded-full bg-[#EEF3EF] text-[#526E58] text-[10px] font-semibold flex items-center justify-center';
+          dot.textContent = ((user.displayName || user.email || '?').trim().charAt(0) || '?').toUpperCase();
+          btnAuth.appendChild(dot);
+        }
+      }
+      const label = document.createElement('span');
+      label.textContent = user ? '登出' : '登入';
+      btnAuth.appendChild(label);
+    }
+
+    async function login() {
+      if (!auth) {
+        notify('尚未設定 Firebase，請先替換 firebaseConfig');
+        return;
+      }
+      try {
+        const result = await signInWithPopup(auth, provider);
+        notify('已登入：' + (result.user.email || result.user.displayName || ''));
+      } catch (err) {
+        if (err.code === 'auth/popup-blocked') {
+          try {
+            await signInWithRedirect(auth, provider);
+          } catch (err2) {
+            notify('登入失敗：' + (err2.message || err2.code));
+          }
+          return;
+        }
+        if (err.code === 'auth/popup-closed-by-user' || err.code === 'auth/cancelled-popup-request') {
+          notify('已取消登入');
+          return;
+        }
+        notify('登入失敗：' + (err.message || err.code));
+      }
+    }
+
+    async function logout() {
+      if (!auth) return;
+      try {
+        await signOut(auth);
+        notify('已登出，雲端同步已停止，本機資料仍保留');
+      } catch (err) {
+        notify('登出失敗：' + (err.message || err.code));
+      }
+    }
+
+    btnAuth.addEventListener('click', () => {
+      if (auth && auth.currentUser) logout();
+      else login();
+    });
+
+    renderAuth(null);
+    if (auth) {
+      onAuthStateChanged(auth, (user) => {
+        renderAuth(user);
+        if (user) handleSignedIn(user);
+        else handleSignedOut();
+      });
+      getRedirectResult(auth)
+        .then((res) => { if (res && res.user) notify('已登入：' + (res.user.email || '')); })
+        .catch((err) => notify('登入失敗：' + (err.message || err.code)));
+    }
+  </script>
+</body>
+</html>
